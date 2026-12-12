@@ -5,13 +5,14 @@
  */
 import { execFileSync } from 'node:child_process';
 import {
-  chmodSync, copyFileSync, existsSync, mkdirSync, readdirSync, statSync, writeFileSync
+  chmodSync, copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync
 } from 'node:fs';
 import { homedir } from 'node:os';
 import path from 'node:path';
 
 const root = process.cwd();
 const dist = path.join(root, 'dist');
+const { version } = JSON.parse(readFileSync(path.join(root, 'package.json'), 'utf8'));
 const appimages = readdirSync(dist)
   .filter(f => f.endsWith('.AppImage'))
   .map(f => ({ f, t: statSync(path.join(dist, f)).mtimeMs }))
@@ -20,7 +21,8 @@ if (!appimages.length) {
   console.error('install-desktop: primero ejecuta `npm run dist` (no hay AppImage en dist/)');
   process.exit(1);
 }
-const appimage = path.join(dist, appimages[0].f);
+const current = appimages.find(a => a.f.includes(`-${version}.AppImage`)) || appimages[0];
+const appimage = path.join(dist, current.f);
 
 const iconsSrc = path.join(root, 'build', 'icons');
 const sizes = existsSync(iconsSrc)

@@ -19,7 +19,9 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 
 const dist = path.resolve('dist');
-const appimageName = readdirSync(dist).find(f => f.endsWith('.AppImage'));
+const { version } = JSON.parse(readFileSync('package.json', 'utf8'));
+const appimages = readdirSync(dist).filter(f => f.endsWith('.AppImage'));
+const appimageName = appimages.find(f => f.includes(`-${version}.AppImage`)) || appimages.sort().pop();
 if (!appimageName) {
   console.log('patch-appimage: no hay AppImage en dist/, nada que hacer');
   process.exit(0);
