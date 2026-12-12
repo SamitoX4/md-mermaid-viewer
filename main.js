@@ -28,6 +28,32 @@ if (process.platform === 'linux' && app.isPackaged && !process.env.APPIMAGE &&
 let win = null;
 let watcher = null;
 
+/* "Open with" / CLI: si recibimos un archivo, su carpeta padre es la raíz
+   del explorador y el archivo queda seleccionado. Si recibimos una carpeta,
+   la abrimos como raíz. Los flags (--no-sandbox, etc.) se ignoran. */
+function resolveOpenTarget(argv) {
+  const skip = new Set([path.resolve(process.execPath), path.resolve(app.getAppPath())]);
+  for (const raw of argv.slice(1)) {
+    if (!raw || raw.startsWith('-')) continue;
+    const p = path.resolve(raw.replace(/^"|"$/g, ''));
+    if (skip.has(p)) continue;
+    try {
+      const st = fsSync.statSync(p);
+      if (st.isDirectory()) return { rootDir: p, file: null };
+      if (st.isFile()) return { rootDir: path.dirname(p), file: p };
+    } catch {}
+  }
+  return null;
+}
+
+let pendingOpen = resolveOpenTarget(process.argv);
+
+function sendOpenTarget(target) {
+  if (!target || !win) return;
+  if (win.webContents.isLoading()) pendingOpen = target;
+  else win.webContents.send('open:external', target);
+}
+
 /* Una sola instancia: al volver a abrir la app se enfoca la ventana existente.
    Además evita que dos ventanas compartan el localStorage y se pisen el estado
    guardado (tema, hoja, tamaño/bloqueo de lienzos, último archivo…).
@@ -37,11 +63,13 @@ const relaunchedChild = process.platform === 'linux' && app.isPackaged &&
   !process.env.APPIMAGE && sandboxDisabled && !sandboxUsable();
 const singleInstance = relaunchedChild || app.requestSingleInstanceLock();
 if (!singleInstance) app.quit();
-else app.on('second-instance', () => {
+else app.on('second-instance', (_e, argv) => {
   if (!win) return;
   if (win.isMinimized()) win.restore();
   win.show();
   win.focus();
+  const target = resolveOpenTarget(argv);
+  if (target) sendOpenTarget(target);
 });
 
 /* ─────────── árbol de directorios ─────────── */
@@ -101,6 +129,13 @@ function createWindow() {
     }
   });
   win.loadFile(path.join(__dirname, 'renderer', 'index.html'));
+  win.webContents.once('did-finish-load', () => {
+    if (pendingOpen) {
+      // envío directo: dentro de did-finish-load isLoading() puede seguir en true
+      win.webContents.send('open:external', pendingOpen);
+      pendingOpen = null;
+    }
+  });
   win.webContents.on('will-navigate', e => e.preventDefault());
 }
 
@@ -132,8 +167,12 @@ function buildMenu() {
 }
 
 /* ─────────── IPC ─────────── */
-ipcMain.handle('dir:open', async () => {
-  const r = await dialog.showOpenDialog(win, { title: 'Selecciona la carpeta de documentación', properties: ['openDirectory'] });
+ipcMain.handle('dir:open', async (_e, defaultPath) => {
+  const r = await dialog.showOpenDialog(win, {
+    title: 'Selecciona la carpeta de documentación',
+    properties: ['openDirectory'],
+    ...(defaultPath ? { defaultPath } : {})
+  });
   return r.canceled ? null : loadDir(r.filePaths[0]);
 });
 ipcMain.handle('dir:load', (_e, dir) => loadDir(dir));

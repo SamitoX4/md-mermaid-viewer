@@ -1,6 +1,6 @@
 {
   "name": "md-mermaid-viewer",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Visor de Markdown con diagramas Mermaid (app de escritorio con Electron)",
   "author": "SamitoX4 <samitox4@users.noreply.github.com>",
   "main": "main.js",
@@ -27,8 +27,23 @@
     "appId": "com.tunombre.mdmermaid",
     "productName": "MD Mermaid Viewer",
     "files": ["main.js", "preload.js", "renderer/**", "package.json"],
+    "fileAssociations": [
+      { "ext": "md",       "name": "Markdown Document", "description": "Documento Markdown", "role": "Viewer" },
+      { "ext": "markdown", "name": "Markdown Document", "description": "Documento Markdown", "role": "Viewer" },
+      { "ext": "mdown",    "name": "Markdown Document", "description": "Documento Markdown", "role": "Viewer" },
+      { "ext": "mkd",      "name": "Markdown Document", "description": "Documento Markdown", "role": "Viewer" },
+      { "ext": "mdx",      "name": "Markdown Document", "description": "Documento Markdown", "role": "Viewer" }
+    ],
     "win":   { "target": "nsis" },
     "mac":   { "target": "dmg" },
-    "linux": { "target": ["AppImage", "deb"], "icon": "build/icons", "category": "Office" }
+    "linux": {
+      "target": ["AppImage", "deb"],
+      "icon": "build/icons",
+      "category": "Office",
+      "executableArgs": ["%F"],
+      "desktop": {
+        "MimeType": ["text/markdown", "text/x-markdown"]
+      }
+    }
   }
 }

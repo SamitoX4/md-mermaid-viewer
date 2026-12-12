@@ -737,8 +737,8 @@ async function openFile(p) {
   catch (e) { $('#content').innerHTML = `<pre class="err-msg">${esc(e.stack || e)}</pre>`; status('⚠ ' + e.message); }
 }
 
-async function loadDirectory(dir) {
-  const res = dir ? await window.api.loadDirectory(dir) : await window.api.openDirectory();
+async function loadDirectory(dir, targetFile = null) {
+  const res = dir ? await window.api.loadDirectory(dir) : await window.api.openDirectory(currentPath ? currentPath.replace(/[\\/][^\\/]+$/, '') : null);
   if (!res) return;
   if (res.error) {
     if (dir) { try { localStorage.removeItem('mdv:lastDir'); } catch {} }
@@ -750,7 +750,8 @@ async function loadDirectory(dir) {
   $('#count').textContent = `${res.fileCount} archivo(s) · ${res.root}`;
   status(`Carpeta abierta: ${res.root}`);
   window.api.watch(res.root);
-  if (res.first) await openFile(res.first);
+  const first = targetFile || res.first;
+  if (first) await openFile(first);
 }
 
 /* ═══════════ status ═══════════ */
@@ -818,6 +819,14 @@ window.api.onFileChanged(async p => {
   if (p === currentPath) { status('↻ Archivo modificado, recargando…'); await openFile(p); }
 });
 
+// "Open with" del sistema / CLI: abrir la carpeta contenedora y seleccionar el archivo.
+// Marca la bandera para que la restauración de sesión no la sobrescriba.
+let externalOpenRequested = false;
+window.api.onOpenExternal(({ rootDir: dir, file }) => {
+  externalOpenRequested = true;
+  if (dir) loadDirectory(dir, file);
+});
+
 // reajustar el zoom de "Ajustar a ventana" al cambiar el tamaño de la ventana
 addEventListener('resize', () => { applyFit(); });
 
@@ -832,6 +841,7 @@ window.api.info().then(i => { if (i.platform === 'linux') console.log('live relo
   } catch {}
   if (!last) return;
   loadDirectory(last).then(() => {
+    if (externalOpenRequested) return;
     if (!lastFile || !rootDir || lastFile === currentPath) return;
     const inRoot = lastFile === rootDir || lastFile.startsWith(rootDir + '/') || lastFile.startsWith(rootDir + '\\');
     if (inRoot) openFile(lastFile);

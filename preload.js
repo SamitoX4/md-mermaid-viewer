@@ -14,5 +14,6 @@ contextBridge.exposeInMainWorld('api', {
   // Electron ≥32 quitó File.path; hay que usar webUtils
   dropPath      : (file)      => { try { return webUtils.getPathForFile(file); } catch { return null; } },
   onFileChanged : (cb)        => ipcRenderer.on('file:changed', (_e, p) => cb(p)),
-  onMenu        : (cb)        => ipcRenderer.on('menu:action', (_e, a) => cb(a))
+  onMenu        : (cb)        => ipcRenderer.on('menu:action', (_e, a) => cb(a)),
+  onOpenExternal: (cb)        => ipcRenderer.on('open:external', (_e, t) => cb(t))
 });

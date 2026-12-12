@@ -206140,8 +206140,8 @@ ${prefix}${Math.round(value2 * 100) / 100}${suffix}`;
       status("\u26A0 " + e3.message);
     }
   }
-  async function loadDirectory(dir2) {
-    const res = dir2 ? await window.api.loadDirectory(dir2) : await window.api.openDirectory();
+  async function loadDirectory(dir2, targetFile = null) {
+    const res = dir2 ? await window.api.loadDirectory(dir2) : await window.api.openDirectory(currentPath ? currentPath.replace(/[\\/][^\\/]+$/, "") : null);
     if (!res) return;
     if (res.error) {
       if (dir2) {
@@ -206161,7 +206161,8 @@ ${prefix}${Math.round(value2 * 100) / 100}${suffix}`;
     $4("#count").textContent = `${res.fileCount} archivo(s) \xB7 ${res.root}`;
     status(`Carpeta abierta: ${res.root}`);
     window.api.watch(res.root);
-    if (res.first) await openFile(res.first);
+    const first3 = targetFile || res.first;
+    if (first3) await openFile(first3);
   }
   var statusTimer;
   function status(msg) {
@@ -206243,6 +206244,11 @@ ${prefix}${Math.round(value2 * 100) / 100}${suffix}`;
       await openFile(p3);
     }
   });
+  var externalOpenRequested = false;
+  window.api.onOpenExternal(({ rootDir: dir2, file }) => {
+    externalOpenRequested = true;
+    if (dir2) loadDirectory(dir2, file);
+  });
   addEventListener("resize", () => {
     applyFit();
   });
@@ -206258,6 +206264,7 @@ ${prefix}${Math.round(value2 * 100) / 100}${suffix}`;
     }
     if (!last4) return;
     loadDirectory(last4).then(() => {
+      if (externalOpenRequested) return;
       if (!lastFile || !rootDir || lastFile === currentPath) return;
       const inRoot = lastFile === rootDir || lastFile.startsWith(rootDir + "/") || lastFile.startsWith(rootDir + "\\");
       if (inRoot) openFile(lastFile);
