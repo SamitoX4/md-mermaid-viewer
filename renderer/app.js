@@ -722,8 +722,15 @@ function filterTree(q) {
 }
 
 /* ═══════════ carga ═══════════ */
-async function openFile(p) {
+/* Generación: cada openFile/loadDirectory nuevo invalida los anteriores.
+   Evita la carrera entre la restauración de sesión y un open:external
+   (o entre dos aperturas seguidas): gana la ÚLTIMA pedida, no la última
+   en terminar. */
+let loadGen = 0;
+
+async function openFile(p, gen = loadGen) {
   const res = await window.api.openFile(p);
+  if (gen !== loadGen) return;
   if (res.error) return status('⚠ ' + res.error);
   currentPath = res.path;
   currentDoc = slug(res.path);
@@ -738,7 +745,9 @@ async function openFile(p) {
 }
 
 async function loadDirectory(dir, targetFile = null) {
+  const gen = ++loadGen;
   const res = dir ? await window.api.loadDirectory(dir) : await window.api.openDirectory(currentPath ? currentPath.replace(/[\\/][^\\/]+$/, '') : null);
+  if (gen !== loadGen) return;             // otra carga lo invalidó mientras leíamos
   if (!res) return;
   if (res.error) {
     if (dir) { try { localStorage.removeItem('mdv:lastDir'); } catch {} }
@@ -751,7 +760,7 @@ async function loadDirectory(dir, targetFile = null) {
   status(`Carpeta abierta: ${res.root}`);
   window.api.watch(res.root);
   const first = targetFile || res.first;
-  if (first) await openFile(first);
+  if (first) await openFile(first, gen);
 }
 
 /* ═══════════ status ═══════════ */

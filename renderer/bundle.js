@@ -206119,8 +206119,10 @@ ${prefix}${Math.round(value2 * 100) / 100}${suffix}`;
       else dir2.classList.add("open");
     });
   }
-  async function openFile(p3) {
+  var loadGen = 0;
+  async function openFile(p3, gen = loadGen) {
     const res = await window.api.openFile(p3);
+    if (gen !== loadGen) return;
     if (res.error) return status("\u26A0 " + res.error);
     currentPath = res.path;
     currentDoc = slug(res.path);
@@ -206141,7 +206143,9 @@ ${prefix}${Math.round(value2 * 100) / 100}${suffix}`;
     }
   }
   async function loadDirectory(dir2, targetFile = null) {
+    const gen = ++loadGen;
     const res = dir2 ? await window.api.loadDirectory(dir2) : await window.api.openDirectory(currentPath ? currentPath.replace(/[\\/][^\\/]+$/, "") : null);
+    if (gen !== loadGen) return;
     if (!res) return;
     if (res.error) {
       if (dir2) {
@@ -206162,7 +206166,7 @@ ${prefix}${Math.round(value2 * 100) / 100}${suffix}`;
     status(`Carpeta abierta: ${res.root}`);
     window.api.watch(res.root);
     const first3 = targetFile || res.first;
-    if (first3) await openFile(first3);
+    if (first3) await openFile(first3, gen);
   }
   var statusTimer;
   function status(msg) {
